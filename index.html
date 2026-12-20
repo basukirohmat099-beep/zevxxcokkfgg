@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐔 Chicken Klik</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(160deg, #1a1a2e, #16213e, #0f3460);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .game {
+    text-align: center;
+    padding: 20px;
+    position: relative;
+  }
+
+  .score-box {
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 14px 40px;
+    margin-bottom: 10px;
+    backdrop-filter: blur(10px);
+  }
+
+  .score-label {
+    color: #aab;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .score {
+    color: #ffd93d;
+    font-size: 48px;
+    font-weight: 800;
+    text-shadow: 0 0 20px rgba(255,217,61,0.5);
+    transition: transform 0.1s;
+  }
+
+  .score.pop { transform: scale(1.2); }
+
+  .cps {
+    color: #8ecae6;
+    font-size: 14px;
+    margin-bottom: 20px;
+  }
+
+  .chicken-btn {
+    font-size: 150px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+    filter: drop-shadow(0 10px 30px rgba(255,180,0,0.4));
+    line-height: 1;
+    padding: 10px;
+  }
+
+  .chicken-btn:hover { transform: scale(1.05); }
+  .chicken-btn:active { transform: scale(0.9); }
+
+  .chicken-btn.shake {
+    animation: shake 0.15s;
+  }
+
+  @keyframes shake {
+    0% { transform: rotate(0deg) scale(0.9); }
+    25% { transform: rotate(-8deg) scale(0.95); }
+    50% { transform: rotate(8deg) scale(0.95); }
+    75% { transform: rotate(-5deg) scale(0.9); }
+    100% { transform: rotate(0deg) scale(0.9); }
+  }
+
+  .float-text {
+    position: absolute;
+    color: #ffd93d;
+    font-size: 28px;
+    font-weight: 800;
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    text-shadow: 0 0 10px rgba(255,217,61,0.8);
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-80px) scale(1.4); }
+  }
+
+  .particle {
+    position: absolute;
+    font-size: 20px;
+    pointer-events: none;
+    animation: particleFly 0.7s ease-out forwards;
+  }
+
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(0,0) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(360deg); }
+  }
+
+  .reset-btn {
+    margin-top: 20px;
+    background: rgba(255,255,255,0.1);
+    border: 2px solid rgba(255,255,255,0.2);
+    color: #fff;
+    padding: 10px 24px;
+    border-radius: 12px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .reset-btn:hover {
+    background: rgba(255,255,255,0.2);
+    transform: translateY(-2px);
+  }
+
+  .hint {
+    color: #667;
+    font-size: 12px;
+    margin-top: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="game" id="game">
+  <div class="score-box">
+    <div class="score-label">Ayam Terkumpul</div>
+    <div class="score" id="score">0</div>
+  </div>
+  <div class="cps" id="cps">0 ayam / detik</div>
+
+  <button class="chicken-btn" id="chicken">🐔</button>
+
+  <div>
+    <button class="reset-btn" id="reset">🔄 Reset</button>
+  </div>
+  <div class="hint">Klik ayamnya buat dapetin ayam!</div>
+</div>
+
+<script>
+  const scoreEl = document.getElementById('score');
+  const cpsEl = document.getElementById('cps');
+  const chickenBtn = document.getElementById('chicken');
+  const gameEl = document.getElementById('game');
+  const resetBtn = document.getElementById('reset');
+
+  let score = 0;
+  let clicks = [];
+  let autoRate = 0;
+
+  // Hitung klik per detik (CPS)
+  function updateCPS() {
+    const now = Date.now();
+    clicks = clicks.filter(t => now - t < 1000);
+    cpsEl.textContent = clicks.length + ' ayam / detik';
+  }
+  setInterval(updateCPS, 100);
+
+  // Auto-collect (biar makin seru) — mulai pelan
+  setInterval(() => {
+    if (autoRate > 0) {
+      score += autoRate;
+      updateScore();
+    }
+  }, 1000);
+
+  function updateScore() {
+    scoreEl.textContent = score.toLocaleString('id-ID');
+    scoreEl.classList.add('pop');
+    setTimeout(() => scoreEl.classList.remove('pop'), 100);
+  }
+
+  function spawnFloatText(x, y, text) {
+    const el = document.createElement('div');
+    el.className = 'float-text';
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    gameEl.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function spawnParticles(x, y) {
+    const emojis = ['🐣', '🐤', '🥚', '✨', '🐔'];
+    for (let i = 0; i < 5; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 40 + Math.random() * 60;
+      p.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+      p.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+      gameEl.appendChild(p);
+      setTimeout(() => p.remove(), 700);
+    }
+  }
+
+  chickenBtn.addEventListener('click', (e) => {
+    const gain = 1 + Math.floor(score / 100); // makin banyak makin gede
+    score += gain;
+    clicks.push(Date.now());
+    updateScore();
+
+    // Efek visual
+    chickenBtn.classList.remove('shake');
+    void chickenBtn.offsetWidth; // reflow
+    chickenBtn.classList.add('shake');
+
+    const rect = chickenBtn.getBoundingClientRect();
+    const gameRect = gameEl.getBoundingClientRect();
+    const x = rect.left - gameRect.left + rect.width / 2;
+    const y = rect.top - gameRect.top + rect.height / 2;
+
+    spawnFloatText(x - 20, y - 40, '+' + gain);
+    spawnParticles(x, y);
+
+    // Auto rate naik tiap 50 klik
+    if (clicks.length % 50 === 0) {
+      autoRate += 1;
+      cpsEl.textContent += ' (+1 auto)';
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    score = 0;
+    autoRate = 0;
+    clicks = [];
+    updateScore();
+    cpsEl.textContent = '0 ayam / detik';
+  });
+</script>
+
+</body>
+</html>
